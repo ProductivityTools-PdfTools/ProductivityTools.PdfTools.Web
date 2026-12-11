@@ -6,7 +6,12 @@ export type AcceptTypes = Record<string, string[]>;
 
 export const PDF_TYPES: AcceptTypes = { 'application/pdf': ['.pdf'] };
 export const ZIP_TYPES: AcceptTypes = { 'application/zip': ['.zip'] };
-export const IMAGE_TYPES: AcceptTypes = { 'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.bmp'] };
+export const IMAGE_TYPES: AcceptTypes = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/gif': ['.gif'],
+  'image/bmp': ['.bmp'],
+};
 export const DOCUMENT_TYPES: AcceptTypes = {
   'application/msword': ['.doc'],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
@@ -103,8 +108,7 @@ export class FileAccessService {
       const target: FileSystemFileHandle = await (window as any).showSaveFilePicker({
         suggestedName,
         // `id` makes the browser remember the last folder when there is no source handle.
-        id: 'pdftools-save',
-        ...(startIn ? { startIn } : {}),
+        ...(startIn ? { startIn } : { id: 'pdftools-save' }),
         types: [{ description: suggestedName, accept: types }],
       });
       const writable = await (target as any).createWritable();

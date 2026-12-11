@@ -4,11 +4,19 @@
         <p>Combine images into a single PDF. Each image becomes a separate page.</p>
     </div>
 
-    <div class="form-group">
-        <label for="imageFiles">Select Images (JPG, PNG, GIF, BMP)</label>
-        <input id="imageFiles" type="file" multiple (click)="pickFiles($event)" (change)="onFilesSelected($event)"
+    <label class="drop-zone" [class.drag-over]="dragOver()" (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+        <input id="imageFiles" type="file" multiple hidden (click)="pickFiles($event)"
+            (change)="onFilesSelected($event)"
             accept=".jpg,.jpeg,.png,.gif,.bmp,image/jpeg,image/png,image/gif,image/bmp" />
-    </div>
+        <span class="drop-icon">&#x2B07;</span>
+        <span class="drop-title">Drag &amp; drop JPG / PNG / GIF / BMP files here</span>
+        <span class="drop-hint">or click to choose files</span>
+    </label>
+
+    @if (warning()) {
+    <p class="warning">{{ warning() }}</p>
+    }
 
     @if (files().length > 0) {
     <div class="form-group">

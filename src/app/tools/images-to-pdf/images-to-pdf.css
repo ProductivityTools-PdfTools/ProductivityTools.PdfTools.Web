@@ -1,3 +1,51 @@
+.drop-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 20px;
+    padding: 32px 16px;
+    border: 2px dashed #bdbdbd;
+    border-radius: 8px;
+    background: var(--surface-color);
+    color: var(--text-secondary);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.drop-zone:hover,
+.drop-zone.drag-over {
+    border-color: var(--primary-color);
+    background: var(--primary-light);
+}
+
+/* Prevent dragleave/dragover flicker when the pointer moves over the texts inside. */
+.drop-zone > * {
+    pointer-events: none;
+}
+
+.drop-icon {
+    font-size: 1.75rem;
+    color: var(--primary-color);
+    line-height: 1;
+}
+
+.drop-title {
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.drop-hint {
+    font-size: 0.8125rem;
+}
+
+.warning {
+    color: #e65100;
+    font-size: 0.875rem;
+    margin-bottom: 16px;
+}
+
 .file-list {
     list-style: none;
     border: 1px solid var(--border-color);

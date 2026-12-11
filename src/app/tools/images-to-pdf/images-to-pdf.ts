@@ -10,13 +10,17 @@ import { FileAccessService, IMAGE_TYPES, PDF_TYPES } from '../file-access.servic
   styleUrl: './images-to-pdf.css',
 })
 export class ImagesToPdf {
+  private static readonly SUPPORTED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp'];
+
   constructor(private toolsService: ToolsService) { }
 
   private readonly fileAccess = inject(FileAccessService);
 
   files = signal<File[]>([]);
+  dragOver = signal(false);
   inProgress = signal(false);
   error = signal<string | null>(null);
+  warning = signal<string | null>(null);
 
   // The output PDF is named after the first image on the list (the first page).
   outputFileName = computed(() => {
@@ -26,6 +30,24 @@ export class ImagesToPdf {
     const baseName = dot > 0 ? first.name.substring(0, dot) : first.name;
     return `${baseName}.pdf`;
   });
+
+  onDragOver(event: DragEvent) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    this.dragOver.set(true);
+  }
+
+  onDragLeave(event: DragEvent) {
+    event.preventDefault();
+    this.dragOver.set(false);
+  }
+
+  async onDrop(event: DragEvent) {
+    event.preventDefault();
+    this.dragOver.set(false);
+    // Keeps file handles (Chrome/Edge) so the PDF can be saved next to the source images.
+    this.addFiles(await this.fileAccess.fromDrop(event));
+  }
 
   onFilesSelected(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -41,9 +63,20 @@ export class ImagesToPdf {
   }
 
   private addFiles(selected: File[]) {
+    const supported = selected.filter((f) => ImagesToPdf.SUPPORTED_EXTENSIONS.includes(this.extension(f.name)));
+    const skipped = selected.filter((f) => !supported.includes(f));
+
     // Append to the current list so images can be picked in several rounds.
-    this.files.update((current) => [...current, ...selected]);
+    this.files.update((current) => [...current, ...supported]);
     this.error.set(null);
+    this.warning.set(skipped.length > 0
+      ? `Skipped (supported: JPG / PNG / GIF / BMP): ${skipped.map((f) => f.name).join(', ')}`
+      : null);
+  }
+
+  private extension(name: string): string {
+    const dot = name.lastIndexOf('.');
+    return dot >= 0 ? name.substring(dot + 1).toLowerCase() : '';
   }
 
   moveUp(index: number) {
@@ -72,6 +105,7 @@ export class ImagesToPdf {
   reset() {
     this.files.set([]);
     this.error.set(null);
+    this.warning.set(null);
   }
 
   convert() {

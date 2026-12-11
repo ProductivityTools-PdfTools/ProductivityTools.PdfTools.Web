@@ -50,6 +50,7 @@ describe('FileAccessService', () => {
     await service.save(blob, 'photo.pdf', picked![0], PDF_TYPES);
 
     expect(saveOptions.startIn).toBe(sourceHandle);
+    expect('id' in saveOptions).toBe(false);
     expect(saveOptions.suggestedName).toBe('photo.pdf');
     expect(target.written).toEqual([blob]);
     expect(status.current()?.message).toBe('Saved photo.pdf');
