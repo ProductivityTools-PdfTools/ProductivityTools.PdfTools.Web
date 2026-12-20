@@ -71,9 +71,21 @@ describe('FileAccessService', () => {
     w.showOpenFilePicker = async () => [];
     w.showSaveFilePicker = async () => { throw new DOMException('cancelled', 'AbortError'); };
 
-    await service.save(new Blob(['pdf']), 'x.pdf', null, PDF_TYPES);
+    const result = await service.save(new Blob(['pdf']), 'x.pdf', null, PDF_TYPES);
 
+    expect(result).toBe('cancelled');
     expect(status.current()?.message).toBe('Save cancelled');
+  });
+
+  it('returns needs-gesture when user activation expired and deferOnGestureExpired is set', async () => {
+    w.showOpenFilePicker = async () => [];
+    w.showSaveFilePicker = async () => { throw new DOMException('user gesture required', 'SecurityError'); };
+
+    const result = await service.save(new Blob(['pdf']), 'big.pdf', null, PDF_TYPES, {
+      deferOnGestureExpired: true,
+    });
+
+    expect(result).toBe('needs-gesture');
   });
 
   it('falls back to the native input and a normal download in other browsers', async () => {

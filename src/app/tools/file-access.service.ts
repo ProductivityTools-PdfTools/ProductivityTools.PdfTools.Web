@@ -4,6 +4,17 @@ import { StatusService } from '../status/status.service';
 /** File type filter for the native pickers, e.g. { 'application/pdf': ['.pdf'] }. */
 export type AcceptTypes = Record<string, string[]>;
 
+export type SaveResult = 'saved' | 'cancelled' | 'needs-gesture' | 'downloaded';
+
+export interface SaveOptions {
+  /**
+   * When true, a SecurityError (expired transient user activation after a long
+   * operation) returns 'needs-gesture' instead of falling back to a browser
+   * download, so the UI can show a Save button that keeps the source folder.
+   */
+  deferOnGestureExpired?: boolean;
+}
+
 export const PDF_TYPES: AcceptTypes = { 'application/pdf': ['.pdf'] };
 export const ZIP_TYPES: AcceptTypes = { 'application/zip': ['.zip'] };
 export const IMAGE_TYPES: AcceptTypes = {
@@ -97,10 +108,16 @@ export class FileAccessService {
    * Saves the result. In supporting browsers shows the "Save" dialog opened in the
    * folder of `sourceFile`; otherwise downloads the file as before.
    */
-  async save(blob: Blob, suggestedName: string, sourceFile: File | null | undefined, types: AcceptTypes) {
+  async save(
+    blob: Blob,
+    suggestedName: string,
+    sourceFile: File | null | undefined,
+    types: AcceptTypes,
+    options?: SaveOptions
+  ): Promise<SaveResult> {
     if (!this.supported) {
       this.download(blob, suggestedName);
-      return;
+      return 'downloaded';
     }
 
     const startIn = sourceFile ? this.handles.get(sourceFile) : undefined;
@@ -115,14 +132,20 @@ export class FileAccessService {
       await writable.write(blob);
       await writable.close();
       this.status.success(`Saved ${target.name}`);
+      return 'saved';
     } catch (err) {
       if (this.isAbort(err)) {
         this.status.info('Save cancelled');
-        return;
+        return 'cancelled';
+      }
+      if (options?.deferOnGestureExpired && this.isSecurityError(err)) {
+        this.status.info('Ready – click Save to choose destination');
+        return 'needs-gesture';
       }
       // E.g. the user picked a protected folder – fall back to a normal download.
       console.error('Save failed, downloading instead', err);
       this.download(blob, suggestedName);
+      return 'downloaded';
     }
   }
 
@@ -143,5 +166,9 @@ export class FileAccessService {
 
   private isAbort(err: unknown): boolean {
     return err instanceof DOMException && err.name === 'AbortError';
+  }
+
+  private isSecurityError(err: unknown): boolean {
+    return err instanceof DOMException && err.name === 'SecurityError';
   }
 }

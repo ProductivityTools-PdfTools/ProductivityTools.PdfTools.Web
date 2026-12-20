@@ -145,6 +145,18 @@
     margin-bottom: 16px;
 }
 
+.pending-save {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    margin-bottom: 16px;
+    border: 1px solid var(--primary-border);
+    border-radius: 6px;
+    background: var(--primary-light);
+    font-size: 0.875rem;
+}
+
 .hint,
 .output-name {
     margin-top: 8px;

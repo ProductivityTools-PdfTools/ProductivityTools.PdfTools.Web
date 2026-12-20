@@ -26,7 +26,7 @@ export class Home {
       title: 'Merge PDFs',
       link: '/merge-pdfs',
       description:
-        'Combines multiple PDF files into one PDF in the chosen order. You can reorder files before merging. Supports drag & drop.',
+        'Combines multiple PDF files into one PDF in the chosen order. Runs locally in your browser so large files (hundreds of MB) work without upload limits. Supports drag & drop.',
       input: '2 or more PDF files',
       output: '1 merged PDF',
     },

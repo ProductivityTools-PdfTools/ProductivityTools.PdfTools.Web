@@ -1,28 +1,44 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { PDFDocument } from 'pdf-lib';
 import { MergePdfs } from './merge-pdfs';
-import { ToolsService } from '../tools.service';
 import { FileAccessService, PDF_TYPES } from '../file-access.service';
+
+async function createPdfFile(name: string, pageWidths: number[]): Promise<File> {
+  const doc = await PDFDocument.create();
+  for (const width of pageWidths) {
+    doc.addPage([width, 400]);
+  }
+  const bytes = await doc.save();
+  return new File([new Uint8Array(bytes)], name, { type: 'application/pdf' });
+}
+
+function readBlobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return blob.arrayBuffer().then((buf) => new Uint8Array(buf));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
 
 describe('MergePdfs', () => {
   let component: MergePdfs;
   let fixture: ComponentFixture<MergePdfs>;
-  let mergePdfsSpy: ReturnType<typeof vi.fn>;
   let pickSpy: ReturnType<typeof vi.fn>;
   let fromDropSpy: ReturnType<typeof vi.fn>;
   let saveSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
-    mergePdfsSpy = vi.fn();
     pickSpy = vi.fn().mockResolvedValue(null);
     fromDropSpy = vi.fn().mockResolvedValue([]);
-    saveSpy = vi.fn();
+    saveSpy = vi.fn().mockResolvedValue('saved');
 
     await TestBed.configureTestingModule({
       imports: [MergePdfs],
       providers: [
-        { provide: ToolsService, useValue: { mergePdfs: mergePdfsSpy } },
         {
           provide: FileAccessService,
           useValue: {
@@ -39,14 +55,13 @@ describe('MergePdfs', () => {
     await fixture.whenStable();
   });
 
-  it('accepts dropped PDFs, skips non-PDFs, allows reordering and saves in the first file folder', async () => {
-    const first = new File(['%PDF'], 'part-1.pdf');
-    const second = new File(['%PDF'], 'part-2.PDF');
+  it('merges dropped PDFs locally in the chosen order and saves in the first file folder', async () => {
+    const first = await createPdfFile('part-1.pdf', [200, 300]);
+    const second = await createPdfFile('part-2.PDF', [400]);
     const txt = new File(['hi'], 'notes.txt');
     fromDropSpy.mockResolvedValue([first, second, txt]);
 
-    const dropEvent = { preventDefault: vi.fn() } as unknown as DragEvent;
-    await component.onDrop(dropEvent);
+    await component.onDrop({ preventDefault: vi.fn() } as unknown as DragEvent);
 
     expect(component.files()).toEqual([first, second]);
     expect(component.warning()).toContain('notes.txt');
@@ -55,42 +70,60 @@ describe('MergePdfs', () => {
     expect(component.files()).toEqual([second, first]);
     expect(component.outputFileName()).toBe('part-2-merged.pdf');
 
-    const mergedBlob = new Blob(['%PDF'], { type: 'application/pdf' });
-    mergePdfsSpy.mockReturnValue(of(new HttpResponse({ body: mergedBlob })));
+    await component.merge();
 
-    component.merge();
-
-    expect(mergePdfsSpy).toHaveBeenCalledWith([second, first]);
-    expect(saveSpy).toHaveBeenCalledWith(mergedBlob, 'part-2-merged.pdf', second, PDF_TYPES);
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.any(Blob),
+      'part-2-merged.pdf',
+      second,
+      PDF_TYPES,
+      { deferOnGestureExpired: true }
+    );
+    const savedBlob: Blob = saveSpy.mock.calls[0][0];
+    const mergedDoc = await PDFDocument.load(await readBlobBytes(savedBlob));
+    expect(mergedDoc.getPageCount()).toBe(3);
+    expect(mergedDoc.getPages().map((p) => p.getWidth())).toEqual([400, 200, 300]);
     expect(component.inProgress()).toBe(false);
   });
 
   it('requires at least two PDFs before merging', async () => {
-    const onlyOne = new File(['%PDF'], 'single.pdf');
+    const onlyOne = await createPdfFile('single.pdf', [200]);
     pickSpy.mockResolvedValue([onlyOne]);
 
     await component.pickFiles(new Event('click'));
-    component.merge();
+    await component.merge();
 
     expect(pickSpy).toHaveBeenCalledWith(expect.any(Event), PDF_TYPES, true);
-    expect(mergePdfsSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 
-  it('displays readable error message from the backend JSON blob', async () => {
-    const f1 = new File(['%PDF'], 'a.pdf');
-    const f2 = new File(['bad'], 'secret.pdf');
+  it('shows a readable error when one of the PDFs is corrupted', async () => {
+    const valid = await createPdfFile('ok.pdf', [200]);
+    const broken = new File(['not a pdf'], 'broken.pdf', { type: 'application/pdf' });
+    fromDropSpy.mockResolvedValue([valid, broken]);
+    await component.onDrop({ preventDefault: vi.fn() } as unknown as DragEvent);
+
+    await component.merge();
+
+    expect(component.error()).toContain('broken.pdf');
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(component.inProgress()).toBe(false);
+  });
+
+  it('keeps the merged PDF ready to save when browser user activation expires', async () => {
+    const f1 = await createPdfFile('a.pdf', [200]);
+    const f2 = await createPdfFile('b.pdf', [300]);
     fromDropSpy.mockResolvedValue([f1, f2]);
     await component.onDrop({ preventDefault: vi.fn() } as unknown as DragEvent);
 
-    const errorBlob = new Blob([JSON.stringify({ message: 'Password-protected PDF is not supported: secret.pdf' })], {
-      type: 'application/json',
-    });
-    mergePdfsSpy.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: errorBlob })));
+    saveSpy.mockResolvedValueOnce('needs-gesture').mockResolvedValueOnce('saved');
 
-    component.merge();
-    await vi.waitFor(() => {
-      expect(component.error()).toBe('Merging failed: Password-protected PDF is not supported: secret.pdf');
-    });
-    expect(component.inProgress()).toBe(false);
+    await component.merge();
+    expect(component.pendingSave()?.name).toBe('a-merged.pdf');
+
+    await component.savePending();
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+    expect(saveSpy.mock.calls[1][2]).toBe(f1);
+    expect(component.pendingSave()).toBeNull();
   });
 });
