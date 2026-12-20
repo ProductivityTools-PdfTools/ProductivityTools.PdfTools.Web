@@ -13,6 +13,11 @@ export const routes: Routes = [
         canActivate: [authGuard]
     },
     {
+        path: 'merge-pdfs',
+        loadComponent: () => import('./tools/merge-pdfs/merge-pdfs').then(m => m.MergePdfs),
+        canActivate: [authGuard]
+    },
+    {
         path: 'merge-odd-and-even-files',
         loadComponent: () => import('./tools/merge-odd-even-files/merge-odd-even-files').then(m => m.MergeOddEvenFiles),
         canActivate: [authGuard]

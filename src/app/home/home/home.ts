@@ -23,6 +23,14 @@ export class Home {
 
   readonly features: Feature[] = [
     {
+      title: 'Merge PDFs',
+      link: '/merge-pdfs',
+      description:
+        'Combines multiple PDF files into one PDF in the chosen order. You can reorder files before merging. Supports drag & drop.',
+      input: '2 or more PDF files',
+      output: '1 merged PDF',
+    },
+    {
       title: 'Merge Odd and Even Files',
       link: '/merge-odd-and-even-files',
       description:

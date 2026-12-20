@@ -1,0 +1,54 @@
+<div class="tool-card">
+    <div class="tool-header">
+        <h2>Merge PDFs</h2>
+        <p>Combine multiple PDF files into a single document in the chosen order.</p>
+    </div>
+
+    <label class="drop-zone" [class.drag-over]="dragOver()" (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+        <input id="pdfFiles" type="file" multiple hidden (click)="pickFiles($event)"
+            (change)="onFilesSelected($event)" accept=".pdf,application/pdf" />
+        <span class="drop-icon">&#x2B07;</span>
+        <span class="drop-title">Drag &amp; drop PDF files here</span>
+        <span class="drop-hint">or click to choose files</span>
+    </label>
+
+    @if (warning()) {
+    <p class="warning">{{ warning() }}</p>
+    }
+
+    @if (files().length > 0) {
+    <div class="form-group">
+        <label>Files ({{ files().length }})</label>
+        <ol class="file-list">
+            @for (file of files(); track $index; let i = $index, first = $first, last = $last) {
+            <li class="file-item">
+                <span class="file-name" [title]="file.name">{{ i + 1 }}. {{ file.name }}</span>
+                <span class="file-actions">
+                    <button type="button" (click)="moveUp(i)" [disabled]="first" title="Move up">&#8593;</button>
+                    <button type="button" (click)="moveDown(i)" [disabled]="last" title="Move down">&#8595;</button>
+                    <button type="button" (click)="remove(i)" title="Remove">&#10005;</button>
+                </span>
+            </li>
+            }
+        </ol>
+        @if (files().length === 1) {
+        <p class="hint">Add at least one more PDF file to merge.</p>
+        } @else {
+        <p class="output-name">Output file: <strong>{{ outputFileName() }}</strong></p>
+        }
+    </div>
+    }
+
+    @if (error()) {
+    <p class="error">{{ error() }}</p>
+    }
+
+    <div class="actions">
+        <button type="button" class="reset-button" (click)="reset()"
+            [disabled]="files().length === 0 || inProgress()">Reset</button>
+        <button class="primary-button" (click)="merge()" [disabled]="files().length < 2 || inProgress()">
+            {{ inProgress() ? 'Merging...' : 'Merge PDFs' }}
+        </button>
+    </div>
+</div>

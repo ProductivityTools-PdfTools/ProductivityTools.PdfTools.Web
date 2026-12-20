@@ -47,6 +47,17 @@ export class ToolsService {
     return this.http.request(req);
   }
 
+  mergePdfs(files: File[]): Observable<any> {
+    const formData: FormData = new FormData();
+    // Order matters: PDFs are appended into the merged output in this exact order.
+    files.forEach((file) => formData.append('files', file));
+    const req = new HttpRequest('POST', `${this.apiUrl}merge-pdfs`, formData, {
+      reportProgress: true,
+      responseType: 'blob'
+    });
+    return this.http.request(req);
+  }
+
   /** Uploads files to an endpoint that converts each of them to PDF and returns a ZIP. */
   convertToZip(endpoint: string, files: File[]): Observable<any> {
     const formData: FormData = new FormData();
